@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sistema Escolar - Demo (registro & roles)</title>
+<style>
+  :root{--primary:#16a34a;--accent:#4ade80;--bg:#f0fdf4;--card:#ffffff}
+  *{box-sizing:border-box}
+  body{font-family:Inter,Segoe UI,Arial;margin:0;background:linear-gradient(180deg,#eef2ff 0%,#f8fbff 100%);color:#0f172a}
+  header{background:linear-gradient(90deg,var(--primary),var(--accent));color:white;padding:18px 24px}
+  header h1{margin:0;font-size:20px}
+  .container{max-width:1100px;margin:28px auto;padding:0 18px}
+  .grid{display:grid;grid-template-columns:380px 1fr;gap:20px}
+  .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 20px rgba(16,24,40,0.06)}
+  label{display:block;margin-bottom:6px;font-weight:600}
+  input[type=text],input[type=password],select{width:100%;padding:10px;border:1px solid #e6eef8;border-radius:8px;margin-bottom:12px}
+  button{background:var(--primary);color:white;border:none;padding:10px 14px;border-radius:8px;cursor:pointer}
+  button.secondary{background:#64748b}
+  .small{font-size:13px;color:#475569}
+  .hidden{display:none}
+  nav.role-buttons{display:flex;gap:8px;margin-bottom:12px}
+  nav.role-buttons button{flex:1}
+  table{width:100%;border-collapse:collapse;margin-top:12px}
+  th,td{border:1px solid #e6eef8;padding:8px;text-align:center;font-size:14px}
+  th{background:#f1f8ff}
+  .top-actions{display:flex;gap:8px;align-items:center}
+  .stat{display:inline-block;background:#f8fafc;padding:10px;border-radius:10px;margin-right:8px}
+  footer{max-width:1100px;margin:20px auto;text-align:center;color:#64748b;font-size:13px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr;}.container{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sistema Escolar - Demo (Registro / Inicio de sesión / Roles)</h1>
+</header>
+
+<main class="container">
+  <div class="grid">
+    <!-- PANEL IZQUIERDO: Registro / Login -->
+    <div class="card" id="panelAuth">
+      <h3>Crear cuenta / Iniciar sesión</h3>
+      <div id="authForms">
+        <!-- Registro -->
+        <div id="formRegister">
+          <label>Registrarse (elige usuario, contraseña y rol)</label>
+          <input id="regUser" type="text" placeholder="usuario (ej: juan.perez)" autocomplete="username">
+          <input id="regPass" type="password" placeholder="contraseña" autocomplete="new-password">
+          <label>Rol</label>
+          <select id="regRole">
+            <option value="maestro">Maestro</option>
+            <option value="direccion">Dirección</option>
+            <option value="admin">Administrador Escolar</option>
+          </select>
+          <button id="btnRegister">Crear cuenta</button>
+          <p class="small">Si ya tienes cuenta, usa el panel de iniciar sesión abajo.</p>
+        </div>
+
+        <hr />
+
+        <!-- Login -->
+        <div id="formLogin">
+          <label>Iniciar sesión</label>
+          <input id="loginUser" type="text" placeholder="usuario" autocomplete="username">
+          <input id="loginPass" type="password" placeholder="contraseña" autocomplete="current-password">
+          <div style="display:flex;gap:8px">
+            <button id="btnLogin">Iniciar sesión</button>
+            <button id="btnLogout" class="secondary hidden">Cerrar sesión</button>
+          </div>
+          <p class="small">Las cuentas y datos se guardan en el navegador (localStorage). Ideal para demos y repositorios en GitHub.</p>
+        </div>
+      </div>
+
+      <hr />
+
+      <div>
+        <label>Sesión actual:</label>
+        <div id="infoSesion" class="small">No has iniciado sesión.</div>
+      </div>
+
+    </div>
+
+    <!-- PANEL DERECHO: Vista según rol -->
+    <div>
+      <!-- Bienvenida / instrucciones -->
+      <div class="card" id="panelHome">
+        <h3>Panel</h3>
+        <p class="small">Después de iniciar sesión, verás una interfaz adaptada según el rol: Maestro (asistencias), Dirección (reportes) o Administrador Escolar (gestión de usuarios).</p>
+        <div class="top-actions" style="margin-top:12px">
+          <div id="badgeRol" class="stat">Sin sesión</div>
+          <div id="badgeUser" class="stat">-</div>
+        </div>
+      </div>
+
+      <!-- VISTA MAESTRO -->
+      <div class="card hidden" id="vistaMaestro">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>Maestro - Control de Asistencias</h3>
+          <div>
+            <label class="small">Selecciona grupo / mes</label>
+            <select id="selGrupo"></select>
+            <select id="selMes"></select>
+            <button id="btnNuevoGrupo">Nuevo grupo</button>
+          </div>
+        </div>
+
+        <div id="asistenciaWrapper">
+          <table id="tablaAsistencia">
+            <thead id="theadAsis"></thead>
+            <tbody id="tbodyAsis"></tbody>
+          </table>
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+            <button id="btnExportCSV">Exportar CSV</button>
+            <button id="btnClearGroup" class="secondary">Borrar asist. grupo</button>
+            <div class="small">Marca: P (Presente), A (Ausente), T (Tarde), - (Sin marcar)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VISTA DIRECCIÓN -->
+      <div class="card hidden" id="vistaDireccion">
+        <h3>Dirección - Reportes</h3>
+        <div id="reportes">Cargando reportes...</div>
+      </div>
+
+      <!-- VISTA ADMIN -->
+      <div class="card hidden" id="vistaAdmin">
+        <h3>Administrador Escolar - Usuarios</h3>
+        <p class="small">Lista de usuarios registrados (demo). Puedes eliminar cuentas de prueba.</p>
+        <table id="tablaUsuarios">
+          <thead><tr><th>Usuario</th><th>Rol</th><th>Acciones</th></tr></thead>
+          <tbody id="tbodyUsuarios"></tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer>Demo para repositorio GitHub • Guardado local (no apto para producción)</footer>
+
+<script>
+/* ------------------ Utilities: almacenamiento de usuarios y datos ------------------ */
+const STORAGE_USERS = 'demo_usuarios_v1';
+const STORAGE_SESSION = 'demo_sesion_v1';
+const STORAGE_ASIST = 'demo_asistencias_v1';
+
+function cargarUsuarios(){
+  try{
+    return JSON.parse(localStorage.getItem(STORAGE_USERS) || '[]');
+  }catch(e){return []}
+}
+function guardarUsuarios(arr){localStorage.setItem(STORAGE_USERS, JSON.stringify(arr));}
+
+function cargarSesion(){
+  try{return JSON.parse(localStorage.getItem(STORAGE_SESSION) || 'null');}catch(e){return null}
+}
+function guardarSesion(obj){localStorage.setItem(STORAGE_SESSION, JSON.stringify(obj));}
+function limpiarSesion(){localStorage.removeItem(STORAGE_SESSION);} 
+
+function cargarAsist(){
+  try{return JSON.parse(localStorage.getItem(STORAGE_ASIST) || '{}');}catch(e){return {}}}
+function guardarAsist(obj){localStorage.setItem(STORAGE_ASIST, JSON.stringify(obj));}
+
+/* ------------------ Inicialización demo: crear 1 admin por defecto ------------------ */
+if(!localStorage.getItem(STORAGE_USERS)){
+  const defaultUsers = [{user:'admin',pass:'admin',role:'admin'},{user:'direccion',pass:'direccion',role:'direccion'},{user:'maestro',pass:'maestro',role:'maestro'}];
+  guardarUsuarios(defaultUsers);
+}
+
+/* ------------------ DOM elements ------------------ */
+const btnRegister = document.getElementById('btnRegister');
+const btnLogin = document.getElementById('btnLogin');
+const btnLogout = document.getElementById('btnLogout');
+const infoSesion = document.getElementById('infoSesion');
+const badgeRol = document.getElementById('badgeRol');
+const badgeUser = document.getElementById('badgeUser');
+
+/* Register */
+btnRegister.addEventListener('click', ()=>{
+  const u = document.getElementById('regUser').value.trim();
+  const p = document.getElementById('regPass').value;
+  const r = document.getElementById('regRole').value;
+  if(!u || !p){alert('usuario y contraseña requeridos');return}
+  const users = cargarUsuarios();
+  if(users.find(x=>x.user===u)){alert('Usuario ya existe. Elige otro.');return}
+  users.push({user:u,pass:p,role:r});
+  guardarUsuarios(users);
+  alert('Cuenta creada. Ahora inicia sesión.');
+  document.getElementById('regUser').value='';document.getElementById('regPass').value='';
+  renderUsuariosTable();
+});
+
+/* Login */
+btnLogin.addEventListener('click', ()=>{
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  const users = cargarUsuarios();
+  const found = users.find(x=>x.user===u && x.pass===p);
+  if(!found){alert('Credenciales incorrectas');return}
+  guardarSesion({user:found.user,role:found.role});
+  renderSesion();
+});
+
+btnLogout.addEventListener('click', ()=>{
+  limpiarSesion();
+  renderSesion();
+});
+
+/* Render sesión */
+function renderSesion(){
+  const ses = cargarSesion();
+  if(!ses){
+    infoSesion.textContent='No has iniciado sesión.';
+    badgeRol.textContent='Sin sesión';
+    badgeUser.textContent='-';
+    document.getElementById('btnLogout').classList.add('hidden');
+    document.getElementById('btnLogin').classList.remove('hidden');
+    // ocultar vistas
+    document.getElementById('vistaMaestro').classList.add('hidden');
+    document.getElementById('vistaDireccion').classList.add('hidden');
+    document.getElementById('vistaAdmin').classList.add('hidden');
+    return;
+  }
+  infoSesion.textContent = `Usuario: ${ses.user} — Rol: ${ses.role}`;
+  badgeRol.textContent = ses.role.toUpperCase();
+  badgeUser.textContent = ses.user;
+  document.getElementById('btnLogout').classList.remove('hidden');
+  document.getElementById('btnLogin').classList.add('hidden');
+  // mostrar vista según rol
+  document.getElementById('vistaMaestro').classList.add('hidden');
+  document.getElementById('vistaDireccion').classList.add('hidden');
+  document.getElementById('vistaAdmin').classList.add('hidden');
+  if(ses.role==='maestro') document.getElementById('vistaMaestro').classList.remove('hidden');
+  if(ses.role==='direccion') document.getElementById('vistaDireccion').classList.remove('hidden');
+  if(ses.role==='admin') document.getElementById('vistaAdmin').classList.remove('hidden');
+}
+
+// Inicial render
+renderSesion(); renderUsuariosTable(); renderDirectorReport();
+
+/* ------------------ ADMIN: gestionar usuarios ------------------ */
+function renderUsuariosTable(){
+  const users = cargarUsuarios();
+  const tbody = document.getElementById('tbodyUsuarios');
+  tbody.innerHTML='';
+  users.forEach(u=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${u.user}</td><td>${u.role}</td><td><button data-user='${u.user}' class='btnDel'>Eliminar</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.querySelectorAll('.btnDel').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const user = b.getAttribute('data-user');
+      if(!confirm('Eliminar usuario '+user+' ?')) return;
+      let users = cargarUsuarios();
+      users = users.filter(x=>x.user!==user);
+      guardarUsuarios(users);
+      renderUsuariosTable();
+      alert('Usuario eliminado');
+    });
+  })
+}
+
+/* ------------------ MAESTRO: asistencias (multi-grupo, guardar localStorage) ------------------ */
+// estructura asistencias: { "grupoNombre|mesIndex": { alumnos: ['Alumno 1',...], marks: { 'Alumno 1': { '1':'P', '2':'A', ... } } } }
+function ensureDemoGroups(){
+  const as = cargarAsist();
+  if(Object.keys(as).length===0){
+    const key = 'GrupoA|0';
+    as[key] = {alumnos: Array.from({length:15},(_,i)=>`Alumno ${i+1}`), marks:{}};
+    guardarAsist(as);
+  }
+}
+ensureDemoGroups();
+
+const selGrupo = document.getElementById('selGrupo');
+const selMes = document.getElementById('selMes');
+const tbodyAsis = document.getElementById('tbodyAsis');
+const theadAsis = document.getElementById('theadAsis');
+
+function cargarGruposEnSelector(){
+  const as = cargarAsist();
+  selGrupo.innerHTML='';
+  Object.keys(as).forEach(k=>{ const g = k.split('|')[0]; if(!Array.from(selGrupo.options).some(o=>o.value===k)) selGrupo.add(new Option(g+' — '+k.split('|')[1], k)); });
+}
+
+// meses
+const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+meses.forEach((m,i)=> selMes.add(new Option(m,i)));
+
+cargarGruposEnSelector();
+
+selGrupo.addEventListener('change', renderTablaAsistencia);
+selMes.addEventListener('change', renderTablaAsistencia);
+
+// nuevo grupo
+document.getElementById('btnNuevoGrupo').addEventListener('click', ()=>{
+  const nombre = prompt('Nombre del nuevo grupo (ej: GrupoB)');
+  if(!nombre) return;
+  const as = cargarAsist();
+  const mes = selMes.value || 0;
+  const key = `${nombre}|${mes}`;
+  if(as[key]){alert('Ya existe ese grupo para ese mes');return}
+  const n = parseInt(prompt('¿Cuántos alumnos? (número)',12));
+  const alumnos = Array.from({length: (isNaN(n)?12:n)}, (_,i)=>`Alumno ${i+1}`);
+  as[key] = {alumnos:alumnos, marks:{}};
+  guardarAsist(as);
+  cargarGruposEnSelector();
+  // seleccionar creado
+  Array.from(selGrupo.options).forEach(o=>{ if(o.value===key) selGrupo.value=key; });
+  renderTablaAsistencia();
+});
+
+// render tabla
+function renderTablaAsistencia(){
+  const key = selGrupo.value || Object.keys(cargarAsist())[0];
+  if(!key) return;
+  const as = cargarAsist();
+  const entry = as[key];
+  if(!entry) return;
+
+  // header: alumno + dias 1..31
+  theadAsis.innerHTML = '<tr><th>Alumno</th>' + Array.from({length:31},(_,i)=>`<th>${i+1}</th>`).join('') + '</tr>';
+  tbodyAsis.innerHTML = '';
+  entry.alumnos.forEach(al=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style='text-align:left;padding-left:8px'>${al}</td>` + Array.from({length:31},(_,i)=>`<td><input maxlength='1' data-al='${al}' data-dia='${i+1}' class='markInput' /></td>`).join('');
+    tbodyAsis.appendChild(tr);
+  });
+
+  // fill values
+  document.querySelectorAll('.markInput').forEach(inp=>{
+    const a = inp.getAttribute('data-al');
+    const d = inp.getAttribute('data-dia');
+    const v = entry.marks[a] && entry.marks[a][d] ? entry.marks[a][d] : '';
+    inp.value = v;
+    inp.addEventListener('input', ()=>{
+      if(!entry.marks[a]) entry.marks[a] = {};
+      entry.marks[a][d] = inp.value.toUpperCase().slice(0,1);
+      as[key] = entry; guardarAsist(as);
+    });
+  });
+}
+
+// export CSV
+document.getElementById('btnExportCSV').addEventListener('click', ()=>{
+  const key = selGrupo.value || Object.keys(cargarAsist())[0];
+  const as = cargarAsist();
+  const e = as[key];
+  if(!e) return; 
+  let csv = 'Alumno,' + Array.from({length:31},(_,i)=>i+1).join(',') + '\n';
+  e.alumnos.forEach(al=>{
+    const row = [al];
+    for(let d=1; d<=31; d++) row.push((e.marks[al] && e.marks[al][d])? e.marks[al][d] : '');
+    csv += row.join(',') + '\n';
+  });
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = (key.replace('|','_') + '.csv'); a.click(); URL.revokeObjectURL(url);
+});
+
+// borrar asistencias de grupo
+document.getElementById('btnClearGroup').addEventListener('click', ()=>{
+  const key = selGrupo.value; if(!key) return;
+  if(!confirm('Borrar todas las marcas de este grupo?')) return;
+  const as = cargarAsist(); if(as[key]){ as[key].marks = {}; guardarAsist(as); renderTablaAsistencia(); }
+});
+
+// cuando cambia mes, recargar opciones de grupo con mes
+selMes.addEventListener('change', ()=>{
+  // try to change selected group to same group name with new month if exists
+  const sel = selGrupo.value; if(!sel) return;
+  const grupoName = sel.split('|')[0];
+  const newKey = `${grupoName}|${selMes.value}`;
+  const as = cargarAsist();
+  if(as[newKey]){ selGrupo.value = newKey; renderTablaAsistencia(); }
+});
+
+// al cargar, si no hay seleccion, elegir primera
+if(selGrupo.options.length>0 && !selGrupo.value) selGrupo.selectedIndex = 0;
+renderTablaAsistencia();
+
+/* ------------------ DIRECCIÓN: reportes simples ------------------ */
+function renderDirectorReport(){
+  const as = cargarAsist();
+  const keys = Object.keys(as);
+  if(keys.length===0){ document.getElementById('reportes').textContent='No hay datos.'; return }
+  // calcular asistencia promedio por grupo
+  let html = '<div class="small">Reportes de asistencia por grupo (promedio de P sobre dias marcados)</div>';
+  html += '<table><thead><tr><th>Grupo</th><th>Día marcado</th><th>% Presencias</th></tr></thead><tbody>';
+  keys.forEach(k=>{
+    const e = as[k];
+    let totalDias=0, pres=0;
+    Object.keys(e.marks||{}).forEach(al=>{
+      Object.keys(e.marks[al]).forEach(d=>{ totalDias++; if(e.marks[al][d]==='P') pres++; });
+    });
+    const pct = totalDias? Math.round((pres/totalDias)*100) : 'N/A';
+    html += `<tr><td>${k.split('|')[0]}</td><td>${totalDias}</td><td>${pct}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('reportes').innerHTML = html;
+}
+
+// actualizar reportes cuando cambian asistencias
+window.addEventListener('storage', ()=>{ renderDirectorReport(); renderUsuariosTable(); cargarGruposEnSelector(); renderTablaAsistencia(); });
+
+/* ------------------ utilidad para cargar usuarios/tabla al inicio ------------------ */
+function initAll(){ renderUsuariosTable(); cargarGruposEnSelector(); if(selGrupo.options.length>0) selGrupo.selectedIndex=0; renderTablaAsistencia(); renderDirectorReport(); }
+initAll();
+
+</script>
+</body>
+</html>
